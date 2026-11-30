@@ -6,7 +6,8 @@ import { BotaoWhatsApp } from "@/components/botao-whatsapp";
 import { Medicao } from "@/components/medicao";
 import { TransicaoPinta } from "@/components/transicao-pinta";
 import { JsonLd, NEGOCIO } from "@/lib/schema";
-import { SITE_URL } from "@/lib/site";
+import { SCRIPT_CONSENTIMENTO } from "@/lib/consentimento";
+import { MEDICAO, SITE_URL } from "@/lib/site";
 
 // Sem o 300: nenhuma página usa, e cada peso é um arquivo a mais antes da 1ª pintura.
 const poppins = Poppins({
@@ -40,6 +41,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
       className={`${poppins.variable} h-full antialiased motion-safe:scroll-smooth`}
     >
+      {/* Modo de consentimento do Google: em linha e antes de tudo, para o GTM já nascer com ele. */}
+      <head>{MEDICAO.gtm && <script dangerouslySetInnerHTML={{ __html: SCRIPT_CONSENTIMENTO }} />}</head>
       <body className="min-h-full flex flex-col">
         {/* Primeira parada do Tab: pula a barra (aparece só com o foco). Cada página tem <main id="conteudo">. */}
         <a

@@ -5,24 +5,29 @@ import Link from "next/link";
 import Script from "next/script";
 
 import { Button } from "@/components/ui/button";
+import { CHAVE_COOKIES as CHAVE, consentimento } from "@/lib/consentimento";
 import { MEDICAO, TEM_MEDICAO } from "@/lib/site";
 
 type Escolha = "aceito" | "necessario";
 type Fila = (...args: unknown[]) => void;
 type Globais = { dataLayer?: object[]; gtag?: Fila; fbq?: Fila; clarity?: Fila };
 
-const CHAVE = "whim-cookies";
 const ABRIR = "whim:preferencias-cookies";
 const COOKIES_DE_MEDICAO = /^(_ga|_gid|_gat|_gcl|_fbp|_fbc|_clck|_clsk|_uet)/;
 
 // Eventos que a Meta conhece com outro nome (os padrão otimizam os anúncios).
 const META: Record<string, string> = { generate_lead: "Lead" };
 
-/** Envia um evento às ferramentas carregadas. Sem consentimento (ou sem ID), não faz nada. */
+/**
+ * Envia um evento às ferramentas. O GTM recebe sempre (sem consentimento, o Google mede sem
+ * cookies); Meta e Clarity só existem depois do "Aceitar".
+ */
 export function medir(evento: string, dados: Record<string, string> = {}) {
   const w = window as unknown as Globais;
   if (MEDICAO.gtm) w.dataLayer?.push({ event: evento, ...dados });
-  w.gtag?.("event", evento, dados);
+  // O gtag() agora existe sempre (consentimento.ts): o evento por ele só vai para o gtag.js direto,
+  // senão o GA4 do GTM contaria duas vezes.
+  if (MEDICAO.ga4 || MEDICAO.gads) w.gtag?.("event", evento, dados);
   if (META[evento]) w.fbq?.("track", META[evento], dados);
   else w.fbq?.("trackCustom", evento, dados);
   w.clarity?.("event", evento);
@@ -81,8 +86,9 @@ function apagarCookiesDeMedicao() {
 
 /**
  * Aviso de cookies e ferramentas de medição. Só existe se houver algum ID configurado.
- * Os scripts entram depois do "Aceitar" e da primeira interação (ou de 4 s ociosos),
- * nunca no primeiro paint.
+ * O GTM entra em toda visita, com o modo de consentimento do Google (consentimento.ts); o gtag.js
+ * direto, o Pixel da Meta e o Clarity, só depois do "Aceitar". Tudo depois da primeira interação
+ * (ou de 15 s ociosos), nunca no primeiro paint.
  */
 export function Medicao() {
   const [escolha, setEscolha] = useState<Escolha | null>(null);
@@ -108,9 +114,12 @@ export function Medicao() {
       setInteragiu(true);
     };
     eventos.forEach((e) => addEventListener(e, pronto, { once: true, passive: true }));
+    // Sem interação, só depois de 15 s (eram 4 s até 30/11): com o GTM agora em toda visita, os 4 s caíam
+    // dentro da medição do PageSpeed (TBT de 0,7 s para 4,6 s na home do celular, Lighthouse local).
+    // Quem converte já tocou na página; o atalho é só para contar quem lê sem tocar.
     const tempo = setTimeout(() => {
       ocioso = "requestIdleCallback" in window ? requestIdleCallback(pronto) : (pronto(), 0);
-    }, 4000);
+    }, 15000);
 
     // Reaberto pelo rodapé: o foco vai para o aviso (na primeira visita, não rouba o foco).
     const abrir = () => {
@@ -150,6 +159,8 @@ export function Medicao() {
     } catch {
       // Sem localStorage (modo privado): a escolha vale só para esta visita.
     }
+    // O Google (já carregado ou não) passa a usar a escolha: "Aceitar" libera os cookies (G111).
+    (window as unknown as Globais).gtag?.("consent", "update", consentimento(nova === "aceito" ? "granted" : "denied"));
     setAviso(false);
     // Scripts já carregados não saem da página: apaga os cookies e recarrega sem eles.
     if (escolha === "aceito" && nova === "necessario") {
@@ -166,13 +177,13 @@ export function Medicao() {
   // Ids com prefixo: um <script id="clarity"> vira window.clarity e o snippet acha que já carregou.
   return (
     <>
+      {gtm && interagiu && (
+        <Script id="whim-gtm" strategy="lazyOnload">
+          {`(function(w,d,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':Date.now(),event:'gtm.js'});var s=d.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtm.js?id='+i;d.head.appendChild(s);})(window,document,'dataLayer','${gtm}');`}
+        </Script>
+      )}
       {escolha === "aceito" && interagiu && (
         <>
-          {gtm && (
-            <Script id="whim-gtm" strategy="lazyOnload">
-              {`(function(w,d,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':Date.now(),event:'gtm.js'});var s=d.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtm.js?id='+i;d.head.appendChild(s);})(window,document,'dataLayer','${gtm}');`}
-            </Script>
-          )}
           {gtag && (
             <>
               <Script src={`https://www.googletagmanager.com/gtag/js?id=${gtag}`} strategy="lazyOnload" />

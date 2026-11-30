@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { MinusIcon, PlusIcon } from "lucide-react";
 
+import { Ampliacao } from "@/components/ampliacao";
 import { CANO, CORES, lerPacote, useCelular, usePoucoMovimento, type Cor, type Modelo } from "@/components/arara";
 import { depoisDaTransicao } from "@/components/transicao-pinta";
 import { Badge } from "@/components/ui/badge";
@@ -414,6 +415,10 @@ export function PreviaPeca({
   const estampaRef = useRef<HTMLCanvasElement>(null);
   const miniRef = useRef<HTMLCanvasElement>(null);
   const sombraRef = useRef<HTMLDivElement>(null);
+  const fotoRef = useRef<HTMLImageElement>(null);
+  const copiaRef = useRef<HTMLCanvasElement>(null);
+  const toque = useRef<{ x: number; y: number; t: number } | null>(null);
+  const [ampliada, setAmpliada] = useState(false);
   const motor = useRef<Motor | null>(null);
   const pan = useRef({ x: 0, y: 0, limite: { x: 0, y: 0 }, arrasto: null as { x: number; y: number } | null });
   const aplicar = useRef(() => {});
@@ -507,9 +512,24 @@ export function PreviaPeca({
     return () => ro.disconnect();
   }, [editar, z, foco, lado, modelo, celular]);
 
+  // Ampliação (toque sem arrastar, só no celular): copia o que está na tela (a foto com a arte, o
+  // quadro do giro ou, antes do giro desenhar, a foto parada do HTML).
+  useEffect(() => {
+    const copia = copiaRef.current;
+    if (!ampliada || !copia) return;
+    const giro = canvasRef.current;
+    const fonte = giro?.style.visibility === "hidden" ? estampaRef.current : giro?.dataset.quadro !== undefined ? giro : fotoRef.current;
+    if (!fonte) return;
+    const [w, h] = fonte instanceof HTMLImageElement ? [fonte.naturalWidth, fonte.naturalHeight] : [fonte.width, fonte.height];
+    copia.width = w;
+    copia.height = h;
+    copia.getContext("2d")?.drawImage(fonte, 0, 0, w, h);
+  }, [ampliada]);
+
   // Arrastar (botão apertado ou dedo) gira; com zoom no passo Estampa, move a imagem.
   // Os controles do painel (cartão, Frente/Costas, zoom) ficam fora disso.
   function apertar(e: React.PointerEvent<HTMLDivElement>) {
+    toque.current = e.pointerType === "touch" && e.isPrimary && !(e.target as Element).closest("[data-controle]") ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
     if (e.button !== 0 || (e.target as Element).closest("[data-controle]")) return;
     if (comEstampa) {
       if (!editar || z === 1) return;
@@ -536,6 +556,10 @@ export function PreviaPeca({
     motor.current?.soltar();
     pan.current.arrasto = null;
     delete e.currentTarget.dataset.arrastando;
+    // Toque de dedo sem arrastar amplia; rolar a página (pointercancel) ou arrastar, não.
+    const t = toque.current;
+    toque.current = null;
+    if (t && e.type === "pointerup" && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10 && e.timeStamp - t.t < 500) setAmpliada(true);
   }
   function teclar(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget || comEstampa || semGiro) return;
@@ -552,170 +576,176 @@ export function PreviaPeca({
   const posicaoCanvas = "absolute top-[1.2%] left-1/2 h-[111%] w-auto -translate-x-1/2 min-[601px]:top-[8.21%] min-[601px]:h-[59%] lg:top-[min(8.21cqh,16.42cqw)] lg:h-[min(59cqh,118cqw)]";
 
   return (
-    <div
-      ref={painelRef}
-      role="group"
-      aria-label={gira ? "Prévia da peça. Use as setas para girar" : "Prévia da peça"}
-      tabIndex={gira ? 0 : undefined}
-      onKeyDown={teclar}
-      onPointerDown={apertar}
-      onPointerMove={mover}
-      onPointerUp={soltar}
-      onPointerCancel={soltar}
-      className={cn(
-        "group/painel relative mx-auto h-(--vitrine,270px) w-full overflow-hidden rounded-[22px] border border-primary/10 bg-muted outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 min-[601px]:aspect-[662/640] min-[601px]:h-auto min-[601px]:max-w-[662px] min-[601px]:rounded-[26px] lg:aspect-auto lg:h-full lg:max-w-none lg:[container-type:size]",
-        editar && limpo ? "cursor-grab touch-none data-arrastando:cursor-grabbing" : "touch-pan-y",
-        gira && "cursor-grab data-arrastando:cursor-grabbing"
-      )}
-    >
+    <>
       <div
-        ref={palcoRef}
-        className="absolute inset-0 origin-top-left bg-muted group-data-arrastando/painel:transition-none motion-safe:transition-transform motion-safe:duration-300"
+        ref={painelRef}
+        role="group"
+        aria-label={gira ? "Prévia da peça. Use as setas para girar" : "Prévia da peça"}
+        tabIndex={gira ? 0 : undefined}
+        onKeyDown={teclar}
+        onPointerDown={apertar}
+        onPointerMove={mover}
+        onPointerUp={soltar}
+        onPointerCancel={soltar}
+        className={cn(
+          "group/painel relative mx-auto h-(--vitrine,270px) w-full overflow-hidden rounded-[22px] border border-primary/10 bg-muted outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 min-[601px]:aspect-[662/640] min-[601px]:h-auto min-[601px]:max-w-[662px] min-[601px]:rounded-[26px] lg:aspect-auto lg:h-full lg:max-w-none lg:[container-type:size]",
+          editar && limpo ? "cursor-grab touch-none data-arrastando:cursor-grabbing" : "touch-pan-y",
+          gira && "cursor-grab data-arrastando:cursor-grabbing"
+        )}
       >
-        {/* A curva do gancho (42/640 do quadro) cai no eixo do cano (12,08% do topo). No PC a
-            vitrine pode ser bem mais alta que larga (acompanha a ficha): cano, gancho, peça e
-            sombra medem pela altura até o dobro da largura (cqh/cqw do painel), sem sair dele. */}
-        <Image
-          src={CANO.arquivo}
-          alt=""
-          width={CANO.largura}
-          height={CANO.altura}
-          sizes="(min-width: 1024px) 660px, (min-width: 601px) 380px, 55vw"
-          className={cn(
-            "absolute top-[8.5%] left-[18%] h-auto w-[64%] -translate-y-1/2 mix-blend-multiply transition-opacity min-[601px]:top-[12.08%] min-[601px]:left-[21.5%] min-[601px]:w-[57%] lg:top-[min(12.08cqh,24.16cqw)] lg:left-1/2 lg:w-[min(45.6cqh,91.2cqw)] lg:-translate-x-1/2",
-            limpo && "opacity-0"
-          )}
-        />
-        {/* Pêndulo: peça e sombra giram em torno do gancho (no eixo do cano). */}
-        <div ref={penduloRef} className="absolute inset-0 origin-[50%_8.5%] will-change-transform min-[601px]:origin-[50%_12.08%] lg:origin-[50%_min(12.08cqh,24.16cqw)]">
-          <div
-            ref={sombraRef}
-            aria-hidden
+        <div
+          ref={palcoRef}
+          className="absolute inset-0 origin-top-left bg-muted group-data-arrastando/painel:transition-none motion-safe:transition-transform motion-safe:duration-300"
+        >
+          {/* A curva do gancho (42/640 do quadro) cai no eixo do cano (12,08% do topo). No PC a
+              vitrine pode ser bem mais alta que larga (acompanha a ficha): cano, gancho, peça e
+              sombra medem pela altura até o dobro da largura (cqh/cqw do painel), sem sair dele. */}
+          <Image
+            src={CANO.arquivo}
+            alt=""
+            width={CANO.largura}
+            height={CANO.altura}
+            sizes="(min-width: 1024px) 660px, (min-width: 601px) 380px, 55vw"
             className={cn(
-              "absolute top-[57%] left-[33%] h-[3%] w-[34%] rounded-[50%] bg-primary/14 blur-md transition-opacity max-[600px]:hidden min-[601px]:top-[62%] min-[601px]:left-[35%] min-[601px]:w-[30%] lg:top-[min(62cqh,124cqw)] lg:left-1/2 lg:h-[min(3cqh,6cqw)] lg:w-[min(24cqh,48cqw)] lg:-translate-x-1/2",
+              "absolute top-[8.5%] left-[18%] h-auto w-[64%] -translate-y-1/2 mix-blend-multiply transition-opacity min-[601px]:top-[12.08%] min-[601px]:left-[21.5%] min-[601px]:w-[57%] lg:top-[min(12.08cqh,24.16cqw)] lg:left-1/2 lg:w-[min(45.6cqh,91.2cqw)] lg:-translate-x-1/2",
               limpo && "opacity-0"
             )}
           />
-          <canvas
-            ref={canvasRef}
-            width={modelo.largura}
-            height={modelo.altura}
-            role="img"
-            aria-label={`${modelo.nome} na cor ${cor.nome}`}
-            aria-hidden={comEstampa || undefined}
-            className={cn("peer", posicaoCanvas)}
-          />
-          {/* A peça de frente já no HTML (sem esperar o JS); some quando o giro desenha. */}
-          <Image
-            src={`${pasta}${ultimo}.webp`}
-            alt=""
-            width={modelo.largura}
-            height={modelo.altura}
-            unoptimized
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-            className={cn(posicaoCanvas, "peer-data-quadro:invisible")}
-          />
-        </div>
-        <canvas
-          ref={estampaRef}
-          width={1800}
-          height={2400}
-          role="img"
-          aria-label={`${modelo.nome} na cor ${cor.nome}, ${lado === "frente" ? "frente" : "costas"}${naTela.length ? `, com ${naTela.length} ${naTela.length > 1 ? "estampas" : "estampa"}` : ""}`}
-          aria-hidden={!comEstampa || undefined}
-          className={posicaoCanvas}
-        />
-      </div>
-
-      <Badge variant="outline" className={cn("absolute top-4 right-4 bg-background/60 backdrop-blur-sm transition-opacity max-[600px]:hidden", limpo && "opacity-0")}>
-        Prévia
-      </Badge>
-
-      {estampa && (
-        <>
-          <ToggleGroup
-            data-controle
-            aria-label="Lado da prévia"
-            value={[estampa.lado]}
-            onValueChange={(v: string[]) => v[0] && estampa.onLado(v[0] as Lado)}
-            spacing={0}
-            variant="outline"
-            // Na prévia final do celular, quem troca o lado é a miniatura (o botão cobriria o cano).
-            className="absolute top-2.5 left-2.5 rounded-full bg-background/85 backdrop-blur-sm min-[601px]:top-4 min-[601px]:left-4"
-          >
-            {(["frente", "costas"] as const).map((l) => (
-              <ToggleGroupItem
-                key={l}
-                value={l}
-                className="h-11 px-4 text-[13.5px] first:rounded-l-full! last:rounded-r-full! aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-              >
-                {nomeLado(l)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </>
-      )}
-
-      {editar && (
-        <>
-          {/* Zoom: barra vertical à direita, centralizada na altura (+ em cima, − embaixo). */}
-          <div
-            data-controle
-            className="absolute top-1/2 right-4 flex h-1/2 w-11 -translate-y-1/2 flex-col items-center rounded-full border border-primary/10 bg-background/85 backdrop-blur-sm max-[600px]:hidden"
-          >
-            <Button variant="ghost" size="icon-lg" aria-label="Aproximar" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom((v) => Math.min(ZOOM_MAX, Math.round(v * 2 + 1) / 2))} className="size-11 shrink-0 rounded-full">
-              <PlusIcon />
-            </Button>
-            <Slider
-              orientation="vertical"
-              aria-label="Zoom"
-              min={1}
-              max={ZOOM_MAX}
-              step={0.1}
-              value={[zoom]}
-              onValueChange={(v) => setZoom(Array.isArray(v) ? v[0] : v)}
-              // Polegar com 44 × 44 px para o dedo; o ponto que aparece continua com 16 px (o ::before).
-              className="min-h-0 flex-1 [&_[data-slot=slider-thumb]]:size-11 [&_[data-slot=slider-thumb]]:border-0 [&_[data-slot=slider-thumb]]:bg-transparent [&_[data-slot=slider-thumb]]:ring-0! [&_[data-slot=slider-thumb]]:before:absolute [&_[data-slot=slider-thumb]]:before:inset-3.5 [&_[data-slot=slider-thumb]]:before:rounded-full [&_[data-slot=slider-thumb]]:before:border [&_[data-slot=slider-thumb]]:before:border-ring [&_[data-slot=slider-thumb]]:before:bg-white [&_[data-slot=slider-thumb]]:before:ring-ring/50 [&_[data-slot=slider-thumb]]:hover:before:ring-3 [&_[data-slot=slider-thumb]]:focus-visible:before:ring-3 [&_[data-slot=slider-track]]:bg-primary/12 [&>div]:min-h-0"
+          {/* Pêndulo: peça e sombra giram em torno do gancho (no eixo do cano). */}
+          <div ref={penduloRef} className="absolute inset-0 origin-[50%_8.5%] will-change-transform min-[601px]:origin-[50%_12.08%] lg:origin-[50%_min(12.08cqh,24.16cqw)]">
+            <div
+              ref={sombraRef}
+              aria-hidden
+              className={cn(
+                "absolute top-[57%] left-[33%] h-[3%] w-[34%] rounded-[50%] bg-primary/14 blur-md transition-opacity max-[600px]:hidden min-[601px]:top-[62%] min-[601px]:left-[35%] min-[601px]:w-[30%] lg:top-[min(62cqh,124cqw)] lg:left-1/2 lg:h-[min(3cqh,6cqw)] lg:w-[min(24cqh,48cqw)] lg:-translate-x-1/2",
+                limpo && "opacity-0"
+              )}
             />
-            <Button variant="ghost" size="icon-lg" aria-label="Afastar" disabled={zoom <= 1} onClick={() => setZoom((v) => Math.max(1, Math.round(v * 2 - 1) / 2))} className="size-11 shrink-0 rounded-full">
-              <MinusIcon />
-            </Button>
+            <canvas
+              ref={canvasRef}
+              width={modelo.largura}
+              height={modelo.altura}
+              role="img"
+              aria-label={`${modelo.nome} na cor ${cor.nome}`}
+              aria-hidden={comEstampa || undefined}
+              className={cn("peer", posicaoCanvas)}
+            />
+            {/* A peça de frente já no HTML (sem esperar o JS); some quando o giro desenha. */}
+            <Image
+              src={`${pasta}${ultimo}.webp`}
+              alt=""
+              width={modelo.largura}
+              height={modelo.altura}
+              unoptimized
+              ref={fotoRef}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              className={cn(posicaoCanvas, "peer-data-quadro:invisible")}
+            />
           </div>
-
-          {/* Legenda da técnica no rodapé da prévia. */}
-          <p data-controle className="absolute inset-x-3 bottom-3 rounded-xl bg-background/85 px-3 py-1.5 text-center text-xs text-muted-foreground backdrop-blur-sm max-[600px]:hidden">
-            <span className="font-semibold text-foreground">{estampa.tecnica}</span> · {FRASE_TECNICA[estampa.tecnica]}
-          </p>
-        </>
-      )}
-
-      {!editar && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 grid justify-items-end gap-2 max-[600px]:hidden min-[601px]:inset-x-6 min-[601px]:bottom-6 min-[601px]:gap-3">
-          {/* Prévia final: o outro lado em miniatura; um clique troca. */}
-          {estampa && (
-            <button
-              type="button"
-              data-controle
-              onClick={() => estampa.onLado(outroLado(lado))}
-              aria-label={`Ver ${nomeLado(outroLado(lado)).toLowerCase()}`}
-              className="pointer-events-auto grid w-[68px] justify-items-center gap-0.5 rounded-[14px] border border-primary/12 bg-background p-1.5 text-[11px] text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 min-[601px]:w-[92px] min-[601px]:text-xs"
-            >
-              <canvas ref={miniRef} width={300} height={400} aria-hidden className="aspect-[3/4] w-full" />
-              {nomeLado(outroLado(lado))}
-            </button>
-          )}
-          <div data-controle className="pointer-events-auto w-full cursor-auto rounded-2xl bg-background p-3 min-[601px]:rounded-[18px] min-[601px]:p-4">
-            <p className="flex items-baseline gap-2">
-              <span className="text-base font-semibold min-[601px]:text-lg">{modelo.nome}</span>
-              <span className="text-[13px] text-muted-foreground min-[601px]:text-sm">{cor.nome}</span>
-            </p>
-            <CoresVitrine modelo={modelo} cor={cor} onCor={onCor} onAntes={preCarregar} className="mt-2.5 min-[601px]:mt-3" />
-          </div>
+          <canvas
+            ref={estampaRef}
+            width={1800}
+            height={2400}
+            role="img"
+            aria-label={`${modelo.nome} na cor ${cor.nome}, ${lado === "frente" ? "frente" : "costas"}${naTela.length ? `, com ${naTela.length} ${naTela.length > 1 ? "estampas" : "estampa"}` : ""}`}
+            aria-hidden={!comEstampa || undefined}
+            className={posicaoCanvas}
+          />
         </div>
-      )}
-    </div>
+
+        <Badge variant="outline" className={cn("absolute top-4 right-4 bg-background/60 backdrop-blur-sm transition-opacity max-[600px]:hidden", limpo && "opacity-0")}>
+          Prévia
+        </Badge>
+
+        {estampa && (
+          <>
+            <ToggleGroup
+              data-controle
+              aria-label="Lado da prévia"
+              value={[estampa.lado]}
+              onValueChange={(v: string[]) => v[0] && estampa.onLado(v[0] as Lado)}
+              spacing={0}
+              variant="outline"
+              // Na prévia final do celular, quem troca o lado é a miniatura (o botão cobriria o cano).
+              className="absolute top-2.5 left-2.5 rounded-full bg-background/85 backdrop-blur-sm min-[601px]:top-4 min-[601px]:left-4"
+            >
+              {(["frente", "costas"] as const).map((l) => (
+                <ToggleGroupItem
+                  key={l}
+                  value={l}
+                  className="h-11 px-4 text-[13.5px] first:rounded-l-full! last:rounded-r-full! aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                >
+                  {nomeLado(l)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </>
+        )}
+
+        {editar && (
+          <>
+            {/* Zoom: barra vertical à direita, centralizada na altura (+ em cima, − embaixo). */}
+            <div
+              data-controle
+              className="absolute top-1/2 right-4 flex h-1/2 w-11 -translate-y-1/2 flex-col items-center rounded-full border border-primary/10 bg-background/85 backdrop-blur-sm max-[600px]:hidden"
+            >
+              <Button variant="ghost" size="icon-lg" aria-label="Aproximar" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom((v) => Math.min(ZOOM_MAX, Math.round(v * 2 + 1) / 2))} className="size-11 shrink-0 rounded-full">
+                <PlusIcon />
+              </Button>
+              <Slider
+                orientation="vertical"
+                aria-label="Zoom"
+                min={1}
+                max={ZOOM_MAX}
+                step={0.1}
+                value={[zoom]}
+                onValueChange={(v) => setZoom(Array.isArray(v) ? v[0] : v)}
+                // Polegar com 44 × 44 px para o dedo; o ponto que aparece continua com 16 px (o ::before).
+                className="min-h-0 flex-1 [&_[data-slot=slider-thumb]]:size-11 [&_[data-slot=slider-thumb]]:border-0 [&_[data-slot=slider-thumb]]:bg-transparent [&_[data-slot=slider-thumb]]:ring-0! [&_[data-slot=slider-thumb]]:before:absolute [&_[data-slot=slider-thumb]]:before:inset-3.5 [&_[data-slot=slider-thumb]]:before:rounded-full [&_[data-slot=slider-thumb]]:before:border [&_[data-slot=slider-thumb]]:before:border-ring [&_[data-slot=slider-thumb]]:before:bg-white [&_[data-slot=slider-thumb]]:before:ring-ring/50 [&_[data-slot=slider-thumb]]:hover:before:ring-3 [&_[data-slot=slider-thumb]]:focus-visible:before:ring-3 [&_[data-slot=slider-track]]:bg-primary/12 [&>div]:min-h-0"
+              />
+              <Button variant="ghost" size="icon-lg" aria-label="Afastar" disabled={zoom <= 1} onClick={() => setZoom((v) => Math.max(1, Math.round(v * 2 - 1) / 2))} className="size-11 shrink-0 rounded-full">
+                <MinusIcon />
+              </Button>
+            </div>
+
+            {/* Legenda da técnica no rodapé da prévia. */}
+            <p data-controle className="absolute inset-x-3 bottom-3 rounded-xl bg-background/85 px-3 py-1.5 text-center text-xs text-muted-foreground backdrop-blur-sm max-[600px]:hidden">
+              <span className="font-semibold text-foreground">{estampa.tecnica}</span> · {FRASE_TECNICA[estampa.tecnica]}
+            </p>
+          </>
+        )}
+
+        {!editar && (
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 grid justify-items-end gap-2 max-[600px]:hidden min-[601px]:inset-x-6 min-[601px]:bottom-6 min-[601px]:gap-3">
+            {/* Prévia final: o outro lado em miniatura; um clique troca. */}
+            {estampa && (
+              <button
+                type="button"
+                data-controle
+                onClick={() => estampa.onLado(outroLado(lado))}
+                aria-label={`Ver ${nomeLado(outroLado(lado)).toLowerCase()}`}
+                className="pointer-events-auto grid w-[68px] justify-items-center gap-0.5 rounded-[14px] border border-primary/12 bg-background p-1.5 text-[11px] text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 min-[601px]:w-[92px] min-[601px]:text-xs"
+              >
+                <canvas ref={miniRef} width={300} height={400} aria-hidden className="aspect-[3/4] w-full" />
+                {nomeLado(outroLado(lado))}
+              </button>
+            )}
+            <div data-controle className="pointer-events-auto w-full cursor-auto rounded-2xl bg-background p-3 min-[601px]:rounded-[18px] min-[601px]:p-4">
+              <p className="flex items-baseline gap-2">
+                <span className="text-base font-semibold min-[601px]:text-lg">{modelo.nome}</span>
+                <span className="text-[13px] text-muted-foreground min-[601px]:text-sm">{cor.nome}</span>
+              </p>
+              <CoresVitrine modelo={modelo} cor={cor} onCor={onCor} onAntes={preCarregar} className="mt-2.5 min-[601px]:mt-3" />
+            </div>
+          </div>
+        )}
+      </div>
+      <Ampliacao aberta={ampliada} onFechar={() => setAmpliada(false)} rotulo={`Prévia ampliada: ${modelo.nome} na cor ${cor.nome}`}>
+        <canvas ref={copiaRef} role="img" aria-label={`${modelo.nome} na cor ${cor.nome}`} className="mx-auto block h-auto max-h-[86svh] w-full object-contain p-4" />
+      </Ampliacao>
+    </>
   );
 }
 

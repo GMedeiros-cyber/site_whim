@@ -600,7 +600,7 @@ const medidasMonte = (page) =>
     const ol = document.querySelector('nav[aria-label="Passos"] ol');
     const atual = ol?.querySelector('[aria-current="step"]');
     const barra = [...document.querySelectorAll("[data-barra-acoes]")].find((b) => b.checkVisibility());
-    const zap = document.querySelector('a[aria-label="Pedir orçamento no WhatsApp"]');
+    const zap = document.querySelector(".botao-whatsapp a");
     const titulo = [...document.querySelectorAll('ol[aria-label="Passos do pedido"] li[aria-current="step"] p[tabindex]')].find((p) => p.checkVisibility());
     const header = document.querySelector("header");
     return {
