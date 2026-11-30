@@ -463,3 +463,11 @@ Uma entrada por tarefa, sempre acrescentada no fim (nunca reescrever as anterior
 - Aviso: antes de o bloqueio do teste ser por domínio, alguns pings de teste saíram do localhost (GA4 e conversões cookieless sem clique de anúncio, que não viram conversão no Ads). Se quiser, filtrar hostname localhost no GA4.
 - Comandos: tsc, lint (0 erros), build webpack ok, os 2 testes, lighthouse. Commit `df27a79`.
 - Pendente: PageSpeed publicado; seletor de arquivo em iPhone e Android reais; revisão do texto de privacidade.
+
+### 2026-11-30 17:01 · Claude · Correções: tela de erro, tinta e privacidade (agente-correcoes/30-11)
+- (1) Causa reproduzida (WebKit iPhone 15, Fast 3G): JS que falha no 4G ao navegar vira `ChunkLoadError` e a tela "Esta página não carregou" fica à vista até recarregar. Deploy sozinho não quebra (o Next recarrega ao ver o build novo); cache no ar ok. Agora `src/instrumentation-client.ts` repete o pedido 2 vezes, a tela não aparece quando vai recarregar sozinha e o erro vai ao console e ao dataLayer como `erro_pagina` (nome_erro, detalhe).
+- (2) No 4G fraco a rota passava dos 3 s da tinta: ela revelava a página antiga (convite azul com a onda) e o Monte entrava depois, pulando ao topo; novo toque = 2ª tinta. Agora a tinta espera a rota (até 10 s) e ignora toque repetido.
+- (3) /privacidade sem banco, 24 meses, ofertas e hash; cookies e legítimo interesse como pedido. O formulário "Fale com a Whim" ainda envia dados a `/api/contatos` (grava se houver `DB_*` na Hostinger) e mostra a caixa de ofertas; `CONTATOS_TOKEN` não existe. Nada removido.
+- Testes: `navegacao-lenta.mjs` 20/20 em 4 séries (deploy no meio, antes do 1º clique, 20% dos JS falhando, juntos), antes 1 tela de erro; `tinta-uma-vez.mjs` 5 cenários × 3 redes: 1 efeito, sem salto (antes 2 efeitos e salto). Quadros em `docs/ponte/prints/agente-correcoes-30-11/`.
+- Comandos: tsc ok, lint 0 erros, build webpack ok. Commit `cba6423`.
+- Pendente: tag GA4 de `erro_pagina` no GTM; confirmar `DB_*` e decidir o formulário antes de publicar o texto; espera coberta de até ~7 s no 4G fraco (sem sinal de carregando); conferir no iPhone real.
