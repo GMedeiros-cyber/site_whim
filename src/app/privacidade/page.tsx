@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { JsonLd, migalhas } from "@/lib/schema";
 import { MEDICAO, TEM_MEDICAO, metadados } from "@/lib/site";
-import { CONTATO, EMPRESA, linkWhatsApp } from "@/lib/whim";
+import { CONTATO, EMPRESA } from "@/lib/whim";
 
 export const metadata: Metadata = {
   ...metadados(
@@ -54,16 +54,6 @@ export default function Privacidade() {
       {CONTATO.email}
     </a>
   );
-  const whatsappSair = (
-    <a
-      href={linkWhatsApp("Olá, Whim! Quero sair da lista de novidades e ofertas.")}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={linkTexto}
-    >
-      WhatsApp<span className="sr-only"> (abre em nova aba)</span>
-    </a>
-  );
 
   return (
     <>
@@ -94,14 +84,9 @@ export default function Privacidade() {
               <h2>Quais dados recebemos e como</h2>
               <ul>
                 <li>
-                  <strong>No formulário de contato e no “Monte sua peça”</strong>, você informa nome,
-                  e-mail e telefone e marca a autorização para responder ao seu contato; a de
-                  novidades e ofertas é opcional e começa desmarcada. Guardamos esses dados, as
-                  autorizações que você marcou (com o texto de cada uma), a sua mensagem ou o
-                  resumo do pedido, a página de onde enviou, a data e, se você chegou por um anúncio ou
-                  link de campanha, a origem dessa visita (códigos como utm_source, gclid ou fbclid).
-                  Não guardamos o seu IP. Em seguida, o site abre o WhatsApp com a mensagem pronta; o
-                  que você envia por lá segue também as regras do WhatsApp (Meta).
+                  <strong>O site não guarda nome, e-mail nem telefone.</strong> O formulário de
+                  contato e o “Monte sua peça” só montam a mensagem e abrem o WhatsApp com ela
+                  pronta. O que você envia por lá segue também as regras do WhatsApp (Meta).
                 </li>
                 <li>
                   <strong>As artes anexadas no “Monte sua peça” ficam só no seu navegador.</strong>{" "}
@@ -115,50 +100,23 @@ export default function Privacidade() {
 
               <h2>Por que podemos usar esses dados</h2>
               <p>
-                Os dados do formulário e do “Monte sua peça” têm duas finalidades, cada uma com a sua
-                autorização (consentimento, art. 7º, inciso I, da LGPD):
-              </p>
-              <ul>
-                <li>
-                  <strong>Responder ao seu contato</strong> (obrigatória para enviar): a equipe da
-                  Whim usa nome, e-mail e telefone para responder, fazer o orçamento e acompanhar o
-                  pedido.
-                </li>
-                <li>
-                  <strong>Enviar novidades e ofertas</strong> (opcional, só para quem marcou “Quero
-                  receber novidades e ofertas da Whim.”): mandamos novidades e ofertas da Whim por
-                  WhatsApp e e-mail e podemos incluir o seu e-mail e telefone em públicos de anúncios
-                  do Google e da Meta (Instagram e Facebook), para mostrar anúncios da Whim a você.
-                  Nesses públicos, os dados vão de forma codificada (hash), e quem não marcou fica de
-                  fora.
-                </li>
-              </ul>
-              <p>
-                <strong>Para sair das novidades e ofertas</strong>, peça pelo {whatsappSair} ou pelo
-                e-mail {email}: tiramos você da lista e dos públicos de anúncios, sem mudar o
-                atendimento do seu pedido. Você também pode retirar a autorização de resposta quando
-                quiser.
-              </p>
-              <p>
-                Usamos os dados para os procedimentos antes do contrato, feitos a seu pedido (como
-                o orçamento), e para cumprir o contrato, quando o pedido é fechado (art. 7º, inciso V,
-                da LGPD). Quando for o caso, também usamos com base no legítimo interesse, para
-                atender você e melhorar o nosso serviço.
+                Usamos os dados que você nos manda por WhatsApp ou e-mail para os procedimentos antes
+                do contrato, feitos a seu pedido (como o orçamento), e para cumprir o contrato, quando
+                o pedido é fechado (art. 7º, inciso V, da LGPD). Quando for o caso, também usamos com
+                base no legítimo interesse, para atender você e melhorar o nosso serviço.
               </p>
 
               <h2>Onde ficam guardados</h2>
               <p>
-                Num banco de dados no servidor da <strong>Hostinger</strong>, a empresa que hospeda
-                o site. Só a equipe da Whim tem acesso.
+                O site não tem banco de dados de contatos. O que você nos manda fica na conversa do
+                WhatsApp ou no e-mail da Whim, e só a equipe da Whim tem acesso.
               </p>
 
               <h2>Com quem compartilhamos</h2>
               <p>
                 Só com quem é necessário para atender você (por exemplo, o WhatsApp, que é o canal
-                da conversa, e a Hostinger, que guarda os dados) e quando a lei exigir. Para quem
-                marcou a autorização de ofertas, também com o Google e a Meta, nos públicos de
-                anúncios, de forma codificada.
-                {TEM_MEDICAO && " Com o seu consentimento, também com as ferramentas listadas em Cookies."}{" "}
+                da conversa) e quando a lei exigir.
+                {TEM_MEDICAO && " Os dados de navegação vão para as ferramentas de medição, como explicado em Cookies."}{" "}
                 <strong>Não vendemos dados.</strong>
               </p>
 
@@ -166,9 +124,7 @@ export default function Privacidade() {
               {TEM_MEDICAO ? (
                 <>
                   <p>
-                    <strong>Só com o seu consentimento</strong> (art. 7º, inciso I, da LGPD), dado
-                    no aviso de cookies, estas ferramentas de medição gravam cookies e coletam
-                    dados de navegação:
+                    <strong>Só com o seu consentimento</strong>, estas ferramentas gravam cookies:
                   </p>
                   <ul>
                     {FERRAMENTAS.map((f) => (
@@ -185,9 +141,11 @@ export default function Privacidade() {
                   <p>
                     O Google Tag Manager carrega em todas as visitas, com o modo de consentimento do
                     Google. Enquanto você não aceita, ou se escolher <strong>“Só o necessário”</strong>,
-                    as ferramentas do Google não gravam cookies de medição nem de anúncios: enviam só
-                    sinais sem cookie, que contam visitas e resultados de anúncios sem identificar
-                    você. O Pixel da Meta e o Microsoft Clarity só carregam depois do “Aceitar”. Você
+                    as ferramentas do Google não gravam cookies: enviam só sinais sem cookie, que o
+                    Google usa para estimar visitas e resultados de anúncios de forma agregada. Esses
+                    sinais se baseiam no legítimo interesse da Whim em medir os próprios anúncios
+                    (art. 7º, IX, da LGPD). O Pixel da Meta e o Microsoft Clarity só carregam
+                    depois do “Aceitar”. Você
                     pode mudar a escolha quando quiser no link “Preferências de cookies”, no rodapé.
                   </p>
                 </>
@@ -216,17 +174,14 @@ export default function Privacidade() {
               </p>
 
               <h2>Por quanto tempo guardamos</h2>
-              {/* 24 meses: prazo proposto, a Whim precisa confirmar. */}
               <p>
-                Os dados do formulário e do “Monte sua peça” ficam guardados por até 24 meses depois
-                do envio, ou até você pedir para apagar, o que vier antes. A autorização de novidades
-                e ofertas vale até você pedir para sair, dentro desse mesmo prazo. Os demais, pelo
-                tempo necessário para o atendimento e para cumprir as obrigações legais e fiscais.
+                O site não guarda dados de contato. O que você nos manda por WhatsApp ou e-mail fica
+                pelo tempo necessário para o atendimento e para cumprir as obrigações legais e
+                fiscais.
               </p>
               <p>
-                <strong>Para apagar</strong> os dados que você enviou pelo site, escreva para{" "}
-                {email} com o nome e o e-mail ou telefone que informou. Apagamos e confirmamos por
-                e-mail.
+                <strong>Para apagar</strong> os dados que você nos mandou, escreva para {email} com o
+                nome e o e-mail ou telefone que usou. Apagamos e confirmamos por e-mail.
               </p>
 
               <h2>Os seus direitos</h2>
@@ -252,8 +207,8 @@ export default function Privacidade() {
 
               <h2>Alterações desta política</h2>
               <p>
-                Esta política pode mudar, por exemplo, se o site passar a usar ferramentas de
-                medição. A versão em vigor é sempre a desta página, com a data da última
+                Esta política pode mudar, por exemplo, se mudarmos as ferramentas de medição ou a
+                forma de atendimento. A versão em vigor é sempre a desta página, com a data da última
                 atualização.
               </p>
               <p className="text-sm">Última atualização: {ATUALIZACAO}.</p>
