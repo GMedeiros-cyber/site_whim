@@ -60,7 +60,7 @@ for (const [nome, tipo] of [["Chromium", chromium], ["WebKit", webkit]].filter((
       const consoleOk = (pagina) => { ok(pagina, "console limpo", erros.length === 0, [...new Set(erros)].join(" | ")); erros = []; };
       // Elementos clicáveis embaixo do botão flutuante, na posição atual da página.
       const cobertos = () => p.evaluate(() => {
-        const bt = document.querySelector('a[aria-label="Pedir orçamento no WhatsApp"]');
+        const bt = document.querySelector(".botao-whatsapp a");
         if (!bt || !bt.checkVisibility({ visibilityProperty: true })) return [];
         const b = bt.getBoundingClientRect();
         return [...document.querySelectorAll("a, button, input, select, textarea, [role=tab], label")]

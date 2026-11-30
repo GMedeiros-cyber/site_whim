@@ -6,6 +6,7 @@ import { ArrowLeftIcon, CheckIcon, DownloadIcon, InfoIcon, MinusIcon, PlusIcon, 
 
 import { Arara, AraraGrade, CORES, MODELOS, usePoucoMovimento, type Cor } from "@/components/arara";
 import { Container, Destaque, Seta, Titulo } from "@/components/blocos";
+import { IconeWhatsApp } from "@/components/botao-whatsapp";
 import {
   conflitos,
   EscolhaPosicoes,
@@ -78,6 +79,17 @@ const INICIAL: Pedido = {
 
 const modeloDe = (peca: string) => MODELOS.find((m) => m.nome === peca) ?? MODELOS[0];
 
+// WhatsApp da barra do celular (pedido de 30/11): conta como origem "flutuante" (classe botao-whatsapp).
+const LINK_BARRA = linkWhatsApp("Olá, Whim! Estou montando minha peça no site e quero falar com a equipe.");
+// Celular: "Continuar · Próximo" só quando o nome cabe no botão (container query na largura dele, que
+// divide a barra com o Voltar e o WhatsApp); senão, só "Continuar". Classes inteiras para o Tailwind achar.
+const NOME_CABE: Record<string, string> = {
+  Cor: "max-[600px]:@min-[12.5rem]:inline",
+  Estampa: "max-[600px]:@min-[14.5rem]:inline",
+  Quantidade: "max-[600px]:@min-[16rem]:inline",
+  Resumo: "max-[600px]:@min-[14rem]:inline",
+};
+
 const GUARDA = "whim-pedido";
 /** O pedido guardado nesta aba (sem as artes); null se não houver ou não fizer sentido. */
 function lerPedido(): { pedido: Pedido; passo: number; alcancado: number } | null {
@@ -89,7 +101,7 @@ function lerPedido(): { pedido: Pedido; passo: number; alcancado: number } | nul
     const passo = Math.min(4, Math.max(0, Number(s.passo) || 0));
     const alcancado = Math.min(4, Math.max(passo, Number(s.alcancado) || 0));
     const tecnica = TECNICAS.includes(p.tecnica) ? p.tecnica : null;
-    return { pedido: { ...INICIAL, ...p, cor, tecnica, posicoes: p.posicoes.map((x: Posicao) => ({ chave: x.chave, manterFundo: x.manterFundo })) }, passo, alcancado };
+    return { pedido: { ...INICIAL, ...p, cor, tecnica, posicoes: p.posicoes.map((x: Posicao) => ({ chave: x.chave, manterFundo: x.manterFundo, depois: x.depois === true })) }, passo, alcancado };
   } catch {
     return null;
   }
@@ -113,6 +125,8 @@ export function Personalizador() {
   const [lado, setLado] = useState<Lado>("frente"); // lado na prévia do passo Estampa
   const [foco, setFoco] = useState({ chave: "", n: 0 }); // última posição marcada (zoom da prévia)
   const [aviso, setAviso] = useState("");
+  // Aviso perto do botão de Continuar (pedido de 30/11): some ao mudar o pedido ou o passo.
+  const [dica, setDica] = useState("");
   const [infos, setInfos] = useState<Record<string, InfoArte>>({}); // análise de cada arte, por URL
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const tituloRef = useRef<HTMLParagraphElement>(null);
@@ -121,7 +135,10 @@ export function Personalizador() {
   const semGiro = usePoucoMovimento();
 
   const { peca, tecido, cor, usaOutra, outraCor, posicoes, tecnica, tamanhos } = pedido;
-  const mudar = (parcial: Partial<Pedido>) => setPedido((p) => ({ ...p, ...parcial }));
+  const mudar = (parcial: Partial<Pedido>) => {
+    setDica("");
+    setPedido((p) => ({ ...p, ...parcial }));
+  };
   const modelo = modeloDe(peca);
   const nomeCor = usaOutra ? outraCor.trim() || "outra, a combinar" : cor.nome;
   const numeros = new Map(posicoes.map((p, i) => [p.chave, i + 1]));
@@ -155,7 +172,7 @@ export function Personalizador() {
       }
     }
     try {
-      const guardar = { ...pedido, cor: cor.pasta, posicoes: posicoes.map((p) => ({ chave: p.chave, manterFundo: p.manterFundo })) };
+      const guardar = { ...pedido, cor: cor.pasta, posicoes: posicoes.map((p) => ({ chave: p.chave, manterFundo: p.manterFundo, depois: p.depois })) };
       sessionStorage.setItem(GUARDA, JSON.stringify({ pedido: guardar, passo, alcancado }));
     } catch {}
   }, [pedido, cor, posicoes, passo, alcancado]);
@@ -174,7 +191,7 @@ export function Personalizador() {
     `• Tecido: ${tecido}`,
     `• Técnica: ${tecnica ?? "a definir"}`,
     posicoes.length
-      ? ["• Estampas:", ...posicoes.map((p, i) => `  ${i + 1}. ${NOME[p.chave]} (${medidaDe(p.chave)}): ${p.arte?.arquivo.name ?? "arte a enviar"}`)].join("\n")
+      ? ["• Estampas:", ...posicoes.map((p, i) => `  ${i + 1}. ${NOME[p.chave]} (${medidaDe(p.chave)}): ${p.arte?.arquivo.name ?? (p.depois ? "envio a arte pelo WhatsApp" : "arte a enviar")}`)].join("\n")
       : "• Estampas: a definir",
     abaixoDoMinimo
       ? `• Quantidade: a definir (mínimo ${MINIMO})${listaTamanhos ? ` · até agora: ${listaTamanhos}` : ""}`
@@ -208,13 +225,13 @@ export function Personalizador() {
     mudar({ posicoes: posicoes.map((p) => (p.chave === chave ? { ...p, ...parcial } : p)) });
   }
   function anexar(chave: string, arte?: Arte, manterFundo?: boolean) {
-    mudarPosicao(chave, { arte, manterFundo });
+    mudarPosicao(chave, { arte, manterFundo, depois: false });
     if (!arte) return;
     // A prévia vai para o lado da posição e aproxima nela: a arte da Nuca (costas) não fica
     // escondida atrás da frente.
     setLado(ladoDe(chave));
     setFoco((f) => ({ chave, n: f.n + 1 }));
-    if (!infos[arte.url]) analisarArte(arte.url).then((info) => setInfos((x) => ({ ...x, [arte.url]: info })), () => {});
+    if (!arte.semPrevia && !infos[arte.url]) analisarArte(arte.url).then((info) => setInfos((x) => ({ ...x, [arte.url]: info })), () => {});
   }
 
   // ToggleGroup deixa desmarcar tudo; ignoramos o valor vazio para sempre ter uma escolha.
@@ -223,6 +240,7 @@ export function Personalizador() {
   // Navegação da ficha. "Alterar" (e "Voltar") abre só aquele passo; os outros continuam feitos.
   function ir(i: number) {
     focar.current = true;
+    setDica("");
     setPasso(i);
   }
   function abrir(i: number) {
@@ -463,6 +481,7 @@ export function Personalizador() {
                       outras={posicoes.flatMap((o, k) => (k !== j && o.arte ? [{ numero: k + 1, posicao: o }] : []))}
                       onArte={(arte, manterFundo) => anexar(p.chave, arte, manterFundo)}
                       onManterFundo={(manterFundo) => mudarPosicao(p.chave, { manterFundo })}
+                      onDepois={(depois) => mudarPosicao(p.chave, { depois })}
                       onVerDTF={() => mudar({ tecnica: "DTF" })}
                     />
                   ))}
@@ -497,11 +516,6 @@ export function Personalizador() {
                 <span>Total</span>
                 <span className="tabular-nums">{pecas(total)}</span>
               </p>
-              {total < MINIMO && (
-                <p className="mt-1 text-sm text-destructive">
-                  Faltam {MINIMO - total} peças para o mínimo de {MINIMO}.
-                </p>
-              )}
             </div>
           </>
         );
@@ -652,22 +666,34 @@ export function Personalizador() {
                     {p.nome}
                   </>
                 );
+                // Feito: botão com borda cheia e texto escuro. Depois: tracejado e apagado, com cara de
+                // desabilitado; o toque explica, perto do botão, como chegar lá (pedido de 30/11).
                 const chip = cn(
                   "flex h-11 shrink-0 items-center gap-1.5 rounded-full border pr-3.5 pl-2 text-[13px] whitespace-nowrap",
-                  estado === "atual" ? "border-transparent bg-accent/16 font-semibold" : "border-primary/12 font-medium text-muted-foreground"
+                  estado === "atual" && "border-transparent bg-accent/16 font-semibold",
+                  estado === "feito" && "cursor-pointer border-primary/30 bg-background font-medium text-foreground active:bg-muted",
+                  estado === "depois" && "cursor-not-allowed border-dashed border-primary/20 font-medium text-muted-foreground opacity-55"
                 );
+                const foco = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
                 return (
                   <li key={p.nome} data-passo={i} aria-current={estado === "atual" ? "step" : undefined}>
                     {estado === "feito" ? (
                       // Tocar num passo feito volta para ele (como o "Alterar" do PC).
-                      <button type="button" onClick={() => abrir(i)} aria-label={`${p.nome}, ${aDefinir(i) ? "a definir" : "feito"}: voltar para este passo`} className={cn(chip, "outline-none focus-visible:ring-3 focus-visible:ring-ring/50")}>
+                      <button type="button" onClick={() => abrir(i)} aria-label={`Voltar para ${p.nome}`} className={cn(chip, foco)}>
                         {miolo}
                       </button>
-                    ) : (
-                      <span className={chip}>
+                    ) : estado === "depois" ? (
+                      <button
+                        type="button"
+                        aria-disabled="true"
+                        onClick={() => setDica(`${p.nome} vem depois: toque em Continuar para seguir.`)}
+                        className={cn(chip, foco)}
+                      >
                         {miolo}
-                        {estado === "depois" && <span className="sr-only">, ainda não</span>}
-                      </span>
+                        <span className="sr-only">, ainda não</span>
+                      </button>
+                    ) : (
+                      <span className={chip}>{miolo}</span>
                     )}
                   </li>
                 );
@@ -737,7 +763,16 @@ export function Personalizador() {
                         <div className="mt-3 rounded-[18px] border border-primary/12 bg-background p-4 shadow-sm max-[600px]:mt-1 max-[600px]:flex max-[600px]:min-h-[calc(100svh-env(safe-area-inset-top)-var(--vitrine)-188px)] max-[600px]:flex-col max-[600px]:rounded-none max-[600px]:border-0 max-[600px]:p-0 max-[600px]:shadow-none min-[601px]:p-5">
                           {conteudo(i)}
                           {/* Celular: Voltar e Continuar presos no pé da tela, dizendo o próximo passo. */}
-                          <div data-barra-acoes data-ultimo={i === ultimo && !editando ? "" : undefined} className={cn("mt-5 flex gap-2.5", BARRA)}>
+                          <div data-barra-acoes data-ultimo={i === ultimo && !editando ? "" : undefined} className={cn("mt-5 flex flex-wrap gap-2.5", BARRA)}>
+                            {/* Por que o passo não avança, ou o que falta, em texto e perto do botão. */}
+                            <p role="status" className="flex basis-full gap-2 rounded-[12px] bg-muted px-3 py-2.5 text-[13px] empty:hidden">
+                              {(dica || (i === 3 && abaixoDoMinimo)) && (
+                                <>
+                                  <InfoIcon aria-hidden className="mt-px size-4 shrink-0 text-accent" />
+                                  {dica || `Faltam ${MINIMO - total} peças para o mínimo de ${MINIMO}. Dá para continuar: a quantidade fica a definir no orçamento.`}
+                                </>
+                              )}
+                            </p>
                             {editando ? (
                               <>
                                 <Button variant="outline" size="xl" onClick={cancelar} className="flex-1 min-[601px]:flex-none">
@@ -750,16 +785,16 @@ export function Personalizador() {
                             ) : (
                               <>
                                 {i > 0 && (
-                                  <Button variant="outline" size="xl" onClick={() => abrir(i - 1)} className="flex-none max-[600px]:px-5">
+                                  <Button variant="outline" size="xl" onClick={() => abrir(i - 1)} className="flex-none max-[600px]:px-5 max-[359px]:px-4">
                                     {/* No último passo do celular, só a seta: o botão do WhatsApp precisa da largura. */}
                                     {i === ultimo && <ArrowLeftIcon aria-hidden className="hidden max-[600px]:block" />}
                                     <span className={cn(i === ultimo && "max-[600px]:sr-only")}>Voltar</span>
                                   </Button>
                                 )}
                                 {i < ultimo && (
-                                  <Button size="xl" onClick={continuar} className="flex-1 min-[601px]:ml-auto min-[601px]:flex-none">
+                                  <Button size="xl" onClick={continuar} className="flex-1 max-[600px]:@container max-[359px]:px-4 min-[601px]:ml-auto min-[601px]:flex-none">
                                     <span>
-                                      Continuar<span className="max-[359px]:hidden min-[601px]:hidden"> · {passos[i + 1].nome}</span>
+                                      Continuar<span className={cn("hidden", NOME_CABE[passos[i + 1].nome])}> · {passos[i + 1].nome}</span>
                                     </span>{" "}
                                     <Seta />
                                   </Button>
@@ -775,6 +810,18 @@ export function Personalizador() {
                                   </a>
                                 )}
                               </>
+                            )}
+                            {/* Celular: o WhatsApp sempre à mão no configurador (no Resumo o botão principal já é ele). */}
+                            {(editando || i < ultimo) && (
+                              <a
+                                href={LINK_BARRA}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Falar no WhatsApp"
+                                className={cn(buttonVariants({ size: "xl" }), "botao-whatsapp w-12 shrink-0 px-0 min-[601px]:hidden")}
+                              >
+                                <IconeWhatsApp className="size-6" />
+                              </a>
                             )}
                           </div>
                         </div>
@@ -837,6 +884,7 @@ function Opcao(props: React.ComponentProps<typeof ToggleGroupItem>) {
 function Tamanhos({ tamanhos, onTamanhos }: { tamanhos: Tamanho[]; onTamanhos: (t: Tamanho[]) => void }) {
   const [grupo, setGrupo] = useState<Grupo>("Adulto");
   const [novo, setNovo] = useState<string | null>(null);
+  const [erroNovo, setErroNovo] = useState("");
   const nomeNovo = novo?.trim() ?? "";
   const repetido = tamanhos.some((t) => t.grupo === grupo && t.nome.toLowerCase() === nomeNovo.toLowerCase());
   const mudarQtd = (i: number, qtd: number) => onTamanhos(tamanhos.map((t, j) => (j === i ? { ...t, qtd: Math.max(0, Math.min(10 ** QTD_DIGITOS - 1, qtd)) } : t)));
@@ -898,10 +946,11 @@ function Tamanhos({ tamanhos, onTamanhos }: { tamanhos: Tamanho[]; onTamanhos: (
         </Button>
       ) : (
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!nomeNovo || repetido) return;
+            // O botão não fica desabilitado sem explicar: o motivo aparece embaixo (pedido de 30/11).
+            if (!nomeNovo || repetido) return setErroNovo(nomeNovo ? "Esse tamanho já está na lista." : "Escreva o nome do tamanho.");
             onTamanhos([...tamanhos, { grupo, nome: nomeNovo, qtd: 0, extra: true }]);
             setNovo(null);
           }}
@@ -910,14 +959,24 @@ function Tamanhos({ tamanhos, onTamanhos }: { tamanhos: Tamanho[]; onTamanhos: (
             autoFocus
             aria-label={`Nome do tamanho ${grupo.toLowerCase()}`}
             placeholder={grupo === "Adulto" ? "Ex.: G4" : "Ex.: 1"}
+            aria-invalid={!!erroNovo || undefined}
+            aria-describedby={erroNovo ? "erro-tamanho" : undefined}
             value={novo}
-            onChange={(e) => setNovo(e.target.value)}
+            onChange={(e) => {
+              setNovo(e.target.value);
+              setErroNovo("");
+            }}
             onKeyDown={(e) => e.key === "Escape" && setNovo(null)}
             className="h-11 min-w-0 flex-1"
           />
-          <Button type="submit" disabled={!nomeNovo || repetido} className="min-h-11">
+          <Button type="submit" className="min-h-11">
             Adicionar
           </Button>
+          {erroNovo && (
+            <p id="erro-tamanho" role="alert" className="basis-full text-[13px] text-destructive">
+              {erroNovo}
+            </p>
+          )}
         </form>
       )}
     </div>

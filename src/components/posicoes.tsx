@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { UploadIcon } from "lucide-react";
+import { CheckIcon, FileIcon, UploadIcon } from "lucide-react";
 
+import { Ampliacao } from "@/components/ampliacao";
 import { MEDIDAS, type Cor, type Modelo } from "@/components/arara";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,8 +31,11 @@ export const GRUPOS: [string, string[]][] = [
   ["Mangas", ["manga-esquerda", "manga-direita"]],
 ];
 
-export type Arte = { arquivo: File; url: string; pixels?: [number, number] }; // URL local (blob:), só no navegador; pixels: imagens não vetoriais
-export type Posicao = { chave: string; arte?: Arte; manterFundo?: boolean };
+// URL local (blob:), só no navegador; pixels: imagens não vetoriais; semPrevia: PDF ou formato que o
+// navegador não abre (HEIC no Android, por ex.): vai pelo nome, e a prévia mostra o marcador.
+export type Arte = { arquivo: File; url: string; pixels?: [number, number]; semPrevia?: boolean };
+// depois: "Envio a arte depois pelo WhatsApp" (pedido de 30/11).
+export type Posicao = { chave: string; arte?: Arte; manterFundo?: boolean; depois?: boolean };
 
 export const medidaDe = (chave: string) => {
   const m = MEDIDAS[chave];
@@ -204,7 +208,9 @@ export function NomeArquivo({ nome, className }: { nome: string; className?: str
   );
 }
 
-const ARTE_TIPOS = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+// Qualquer imagem ou PDF (pedido de 30/11): com tipos exatos, o Android abria o gerenciador de
+// arquivos em vez da galeria. O que não abrir como imagem entra sem prévia.
+const ARTE_ACEITA = "image/*,.pdf";
 const ARTE_MAX = 10 * 1024 * 1024;
 // Abaixo disso (lado maior) a imagem não aguenta impressão nem num peito de 10 cm (~150 dpi).
 const PIXELS_MIN = 600;
@@ -220,6 +226,7 @@ export function LinhaPosicao({
   outras,
   onArte,
   onManterFundo,
+  onDepois,
   onVerDTF,
 }: {
   numero: number;
@@ -230,30 +237,30 @@ export function LinhaPosicao({
   outras: { numero: number; posicao: Posicao }[]; // linhas com arte, para copiar
   onArte: (arte?: Arte, manterFundo?: boolean) => void;
   onManterFundo: (manter: boolean) => void;
+  onDepois: (depois: boolean) => void;
   onVerDTF: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState("");
   const [sobre, setSobre] = useState(false);
+  const [ampliada, setAmpliada] = useState(false);
   const { chave, arte } = posicao;
   const nome = NOME[chave];
   const manga = chave.startsWith("manga");
 
   function escolher(f?: File) {
     if (!f) return;
-    if (!ARTE_TIPOS.includes(f.type)) return setErro("Use PNG, JPG, WebP ou SVG.");
+    const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+    // Tipo vazio (alguns Android): tenta abrir como imagem.
+    if (!pdf && f.type && !f.type.startsWith("image/")) return setErro("Use uma imagem (PNG, JPG, SVG…) ou um PDF.");
     if (f.size > ARTE_MAX) return setErro("A arte passa de 10 MB. Mande o arquivo direto pelo WhatsApp.");
-    // Só entra se abrir como imagem (um .png corrompido não fica "anexado" mostrando o marcador).
+    setErro("");
     const url = URL.createObjectURL(f);
+    if (pdf) return onArte({ arquivo: f, url, semPrevia: true });
+    // O que não abrir como imagem (HEIC no Chrome, arquivo corrompido) entra sem prévia, pelo nome.
     carregar(url).then(
-      (img) => {
-        setErro("");
-        onArte({ arquivo: f, url, pixels: f.type === "image/svg+xml" ? undefined : [img.naturalWidth, img.naturalHeight] });
-      },
-      () => {
-        URL.revokeObjectURL(url);
-        setErro("Não deu para abrir essa imagem. Confira o arquivo ou mande direto pelo WhatsApp.");
-      }
+      (img) => onArte({ arquivo: f, url, pixels: f.type === "image/svg+xml" ? undefined : [img.naturalWidth, img.naturalHeight] }),
+      () => onArte({ arquivo: f, url, semPrevia: true })
     );
   }
   const input = (
@@ -261,7 +268,7 @@ export function LinhaPosicao({
       ref={inputRef}
       id={`arte-${chave}`}
       type="file"
-      accept={ARTE_TIPOS.join(",")}
+      accept={ARTE_ACEITA}
       aria-label={`Arte de ${nome.toLowerCase()}`}
       className="sr-only"
       onChange={(e) => {
@@ -292,9 +299,39 @@ export function LinhaPosicao({
         {arte ? (
           <>
             <div className="mt-2 grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2.5">
-              <Image src={arte.url} alt="" width={44} height={44} unoptimized className="size-11 rounded-lg bg-muted object-contain" />
+              {arte.semPrevia ? (
+                <span className="grid size-11 place-items-center rounded-lg bg-muted text-muted-foreground">
+                  <FileIcon aria-hidden className="size-5" />
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAmpliada(true)}
+                  aria-label={`Ampliar arte de ${nome.toLowerCase()}`}
+                  className="size-11 cursor-zoom-in rounded-lg bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <Image src={arte.url} alt="" width={44} height={44} unoptimized className="size-11 rounded-lg object-contain" />
+                </button>
+              )}
               <NomeArquivo nome={arte.arquivo.name} className="text-sm" />
             </div>
+            {arte.semPrevia && (
+              <p className="mt-2 rounded-[12px] bg-muted px-3 py-2.5 text-[13px]">
+                Esse arquivo não aparece na prévia. Anexe ele na conversa do WhatsApp.
+              </p>
+            )}
+            {!arte.semPrevia && (
+              <Ampliacao aberta={ampliada} onFechar={() => setAmpliada(false)} rotulo={`Arte de ${nome.toLowerCase()}`}>
+                <Image
+                  src={arte.url}
+                  alt={`Arte de ${nome.toLowerCase()}: ${arte.arquivo.name}`}
+                  width={1000}
+                  height={1000}
+                  unoptimized
+                  className="h-auto max-h-[86svh] w-full object-contain p-6"
+                />
+              </Ampliacao>
+            )}
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Button variant="outline" onClick={() => inputRef.current?.click()} aria-label={`Trocar arte de ${nome.toLowerCase()}`} className="min-h-11">
                 Trocar
@@ -305,6 +342,11 @@ export function LinhaPosicao({
             </div>
             {input}
           </>
+        ) : posicao.depois ? (
+          <p className="mt-2 flex min-h-16 items-center gap-2 rounded-[14px] bg-muted px-3 py-2.5 text-[13px]">
+            <CheckIcon aria-hidden className="size-4 shrink-0 text-accent" strokeWidth={3} />
+            Combinado: você manda a arte na conversa do WhatsApp.
+          </p>
         ) : (
           <label
             htmlFor={`arte-${chave}`}
@@ -335,8 +377,15 @@ export function LinhaPosicao({
             {erro}
           </p>
         )}
+        {/* Quem não tem o arquivo no celular segue sem travar (pedido de 30/11). */}
+        {!arte && (
+          <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px]">
+            <Checkbox checked={!!posicao.depois} onCheckedChange={(v) => onDepois(!!v)} className="size-5" />
+            Envio a arte depois pelo WhatsApp
+          </label>
+        )}
 
-        {outras.length > 0 && (
+        {outras.length > 0 && !posicao.depois && (
           <label className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
             Usar a mesma arte de:
             <select

@@ -17,13 +17,18 @@ export const metadata: Metadata = {
 };
 
 // Atualizar a data quando entrar o primeiro ID de medição (a seção Cookies muda sozinha).
-const ATUALIZACAO = "17 de novembro de 2026";
+const ATUALIZACAO = "30 de novembro de 2026";
 
 const GOOGLE = "https://policies.google.com/privacy?hl=pt-BR";
 
 /** Ferramentas de medição configuradas (variáveis de ambiente), com a política de cada uma. */
 const FERRAMENTAS = [
-  { ativa: MEDICAO.gtm, nome: "Google Tag Manager", uso: "organiza as ferramentas abaixo", politica: GOOGLE },
+  {
+    ativa: MEDICAO.gtm,
+    nome: "Google Tag Manager",
+    uso: "organiza as ferramentas do Google (Google Analytics e Google Ads), que contam visitas e os resultados dos anúncios",
+    politica: GOOGLE,
+  },
   { ativa: MEDICAO.ga4, nome: "Google Analytics", uso: "conta visitas e cliques, sem identificar você", politica: GOOGLE },
   { ativa: MEDICAO.gads, nome: "Google Ads", uso: "mede os resultados dos anúncios no Google", politica: GOOGLE },
   {
@@ -162,8 +167,8 @@ export default function Privacidade() {
                 <>
                   <p>
                     <strong>Só com o seu consentimento</strong> (art. 7º, inciso I, da LGPD), dado
-                    no aviso de cookies, o site carrega estas ferramentas de medição, que gravam
-                    cookies e coletam dados de navegação:
+                    no aviso de cookies, estas ferramentas de medição gravam cookies e coletam
+                    dados de navegação:
                   </p>
                   <ul>
                     {FERRAMENTAS.map((f) => (
@@ -178,9 +183,12 @@ export default function Privacidade() {
                     ))}
                   </ul>
                   <p>
-                    Se você escolher <strong>“Só o necessário”</strong>, nenhuma delas é carregada.
-                    Você pode mudar a escolha quando quiser no link “Preferências de cookies”, no
-                    rodapé.
+                    O Google Tag Manager carrega em todas as visitas, com o modo de consentimento do
+                    Google. Enquanto você não aceita, ou se escolher <strong>“Só o necessário”</strong>,
+                    as ferramentas do Google não gravam cookies de medição nem de anúncios: enviam só
+                    sinais sem cookie, que contam visitas e resultados de anúncios sem identificar
+                    você. O Pixel da Meta e o Microsoft Clarity só carregam depois do “Aceitar”. Você
+                    pode mudar a escolha quando quiser no link “Preferências de cookies”, no rodapé.
                   </p>
                 </>
               ) : (
