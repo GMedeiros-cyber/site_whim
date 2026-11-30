@@ -9,8 +9,19 @@ import { ACAO } from "@/lib/navegacao";
 const EVENTO_FIM = "whim:pinta-fim";
 
 let andando = false;
+/** pathname para onde a transição em curso está indo. */
+let alvo: string | null = null;
 /** Toque num link durante a transição: vai para lá assim que ela acabar (antes era descartado). */
 let proximo: string | null = null;
+/**
+ * Quanto a tela espera coberta pela rota nova. Eram 3 s: no 4G fraco a rota levava mais, a tinta
+ * revelava a página antiga e o Monte entrava depois, de repente, rolando para o topo (e quem tocava
+ * de novo via uma segunda tinta). Se a rede cair, o Next recarrega a página sozinho antes disso.
+ */
+const LIMITE_ROTA_MS = 10_000;
+
+/** Ir para `pathname` entra ou sai do Monte sua peça (só aí há tinta). */
+const cruzaOMonte = (pathname: string) => (location.pathname === ACAO.href) !== (pathname === ACAO.href);
 /** Fecha a espera da troca de rota, quando a rota nova já está na tela. */
 let rotaTrocou: (() => void) | null = null;
 
@@ -65,6 +76,7 @@ export function TransicaoPinta() {
       const tinta = tintaRef.current;
       if (!tinta) return router.push(destino);
       andando = true;
+      alvo = new URL(destino, location.href).pathname;
       router.prefetch(destino);
       tinta.dataset.ativa = "";
       const opcoes = { fill: "forwards" } as const;
@@ -76,11 +88,11 @@ export function TransicaoPinta() {
           easing: "cubic-bezier(.6,0,.3,1)",
         }).finished;
         // 2) com a tela coberta, a rota troca por baixo e esperamos a página nova pintar e as fotos
-        //    da 1ª tela decodificarem (rota lenta: segue em 3 s; fotos: no máximo 1,2 s).
+        //    da 1ª tela decodificarem (rota: até LIMITE_ROTA_MS; fotos: no máximo 1,2 s).
         const inicio = performance.now();
         await new Promise<void>((pronto) => {
           rotaTrocou = pronto;
-          setTimeout(pronto, 3000);
+          setTimeout(pronto, LIMITE_ROTA_MS);
           router.push(destino);
         });
         await quadro();
@@ -99,11 +111,16 @@ export function TransicaoPinta() {
         delete tinta.dataset.ativa;
         tinta.getAnimations({ subtree: true }).forEach((a) => a.cancel());
         andando = false;
+        alvo = null;
         window.dispatchEvent(new Event(EVENTO_FIM));
       }
       const depois = proximo;
       proximo = null;
-      if (depois) void passar(depois);
+      if (!depois) return;
+      // Decide de novo a partir da página em que a transição terminou: só cruzando o Monte há tinta.
+      const u = new URL(depois, location.href);
+      if (cruzaOMonte(u.pathname)) void passar(depois);
+      else if (u.href !== location.href) router.push(depois);
     };
 
     // Captura: roda antes do onClick do Link, que respeita o preventDefault.
@@ -113,12 +130,18 @@ export function TransicaoPinta() {
       if (!(a instanceof HTMLAnchorElement) || a.target || a.hasAttribute("download")) return;
       const url = new URL(a.href);
       if (url.origin !== location.origin) return;
-      if ((location.pathname === ACAO.href) === (url.pathname === ACAO.href)) return;
+      const destino = url.pathname + url.search + url.hash;
+      if (andando) {
+        // Durante a tinta, nenhum link navega por conta própria: o mesmo destino de novo (toque
+        // duplo) é ignorado, e outro destino vai quando ela acabar. Uma tinta por navegação.
+        e.preventDefault();
+        if (url.pathname !== alvo) proximo = destino;
+        return;
+      }
+      if (!cruzaOMonte(url.pathname)) return;
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       e.preventDefault();
-      const destino = url.pathname + url.search + url.hash;
-      if (andando) proximo = destino;
-      else void passar(destino);
+      void passar(destino);
     };
     document.addEventListener("click", clique, true);
     return () => document.removeEventListener("click", clique, true);
