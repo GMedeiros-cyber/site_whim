@@ -471,3 +471,10 @@ Uma entrada por tarefa, sempre acrescentada no fim (nunca reescrever as anterior
 - Testes: `navegacao-lenta.mjs` 20/20 em 4 séries (deploy no meio, antes do 1º clique, 20% dos JS falhando, juntos), antes 1 tela de erro; `tinta-uma-vez.mjs` 5 cenários × 3 redes: 1 efeito, sem salto (antes 2 efeitos e salto). Quadros em `docs/ponte/prints/agente-correcoes-30-11/`.
 - Comandos: tsc ok, lint 0 erros, build webpack ok. Commit `cba6423`.
 - Pendente: tag GA4 de `erro_pagina` no GTM; confirmar `DB_*` e decidir o formulário antes de publicar o texto; espera coberta de até ~7 s no 4G fraco (sem sinal de carregando); conferir no iPhone real.
+
+### 2026-11-30 · Claude · Caminho A: o site não guarda nada (agente-correcoes/30-11)
+- "Fale com a Whim" só com nome, empresa ou escola e mensagem (opcionais), que entram no texto do WhatsApp; sem e-mail, telefone e caixas (a de autorização também, sem dado guardado; a política usa o art. 7º, V). Nenhum envio ao servidor; o Monte já não enviava. A política bate com o site.
+- Removidos `/api/contatos`, `src/lib/contatos.ts`, `campos-contato.tsx`, `campo-isca.tsx`, `mysql2` (+9 dependências), UTMs guardadas para o contato e o `generate_lead` (só disparava ao gravar). `contato_whatsapp`, `orcamento_personalizador`, WhatsApp e consentimento v2 iguais.
+- Variáveis que saem de uso (o Gabriel remove do painel; banco não tocado): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`.
+- Comandos: tsc ok, lint 0 erros, build webpack ok (foi preciso apagar `.next/dev/types`, gerado por um `npm run dev` antigo que ainda apontava para a rota). Testes ok: consentimento (Chromium e WebKit), monte-toques, navegacao-lenta (deploy no meio, com e sem 20% dos JS falhando), tinta-uma-vez (normal e Fast 3G); formulário conferido (sem envio, mensagem certa, origem "formulario"). Commit `b98c6af`.
+- Pendente: tirar as `DB_*` do painel; o acionador de `generate_lead` no GTM não dispara mais; o CLAUDE.md ainda lista "Postgres próprio para os orçamentos" como plano futuro.
