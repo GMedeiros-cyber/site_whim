@@ -38,6 +38,14 @@ const nextConfig = {
           },
         ],
       },
+      // Link do pedido (02/12): fora dos buscadores, sem vazar o endereço.
+      {
+        source: "/pedido/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
     ];
   },
 };

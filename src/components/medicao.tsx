@@ -72,7 +72,9 @@ export function Medicao() {
   const focar = useRef(false);
 
   useEffect(() => {
-    if (!TEM_MEDICAO) return;
+    // O link do pedido (/pedido/<id>, 02/12) é aberto pela equipe: sem medição, sem aviso e sem o
+    // endereço do pedido indo para as ferramentas.
+    if (!TEM_MEDICAO || location.pathname.startsWith("/pedido/")) return;
     const salva = ler();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage só existe no navegador
     setEscolha(salva);

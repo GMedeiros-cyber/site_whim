@@ -63,6 +63,8 @@ export function BotaoWhatsApp() {
     };
   }, []);
 
+  // Link do pedido (02/12): é a equipe da Whim que abre; o botão de falar com a Whim não cabe ali.
+  if (rota.startsWith("/pedido/")) return null;
   return (
     // Monte sua peça: no celular, some enquanto o configurador está na tela (o WhatsApp está na barra;
     // flutuando, cobria o "+" da Quantidade). No PC fica fora da coluna da ficha: 48 px a 12 px da

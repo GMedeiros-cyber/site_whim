@@ -48,6 +48,10 @@ Comandos: `npm run dev` · `npm run build` · `npm run lint`.
 
 Entrou em 16/11 (pedido do Gabriel para a reunião com a Whim): `src/components/home/abertura.tsx`, a mesma do protótipo aprovado (símbolo pintado pela tinta e a escrita entrando), toca só na 1ª carga da home na sessão (`sessionStorage`, decisão do Gabriel em 19/11); nas cargas seguintes a home vem pronta e só a tinta do "Vista" toca. O logo da barra só leva à home, sem repetir a abertura (pedido de 18/11), toque pula, sem movimento reduzido. A tinta da palavra "Vista" só começa quando a abertura acaba (`src/lib/abertura.ts`).
 
+## Link do pedido
+
+Desde 02/12 (decisão do Gabriel): o "Pedir orçamento no WhatsApp" do Monte sua peça envia a ficha e as artes para `/api/pedidos`, e a mensagem leva `/pedido/<id>` (ficha, dados e download das artes; fora dos buscadores e da medição). Só a ficha e as artes, sem nome, telefone nem e-mail; apagadas em 90 dias. Pasta `PEDIDOS_DIR` (padrão `~/whim-pedidos`, fora do site, para sobreviver aos deploys). Se o envio falhar, o WhatsApp abre sem o link, como antes. O resto do site continua sem guardar nada.
+
 ## SEO
 
 O site precisa de metadados, sitemap, dados estruturados (LocalBusiness e produtos) e um `llms.txt`.

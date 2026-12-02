@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowLeftIcon, CheckIcon, DownloadIcon, InfoIcon, MinusIcon, PlusIcon, Share2Icon } from "lucide-react";
 
 import { Arara, AraraGrade, CORES, MODELOS, usePoucoMovimento, type Cor } from "@/components/arara";
@@ -28,6 +29,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { areaDe, FRASE_TECNICA, TECNICAS, type InfoArte, type Lado, type Tecnica } from "@/lib/estampa";
 import { analisarArte } from "@/lib/estampa-cliente";
 import { gerarFicha, nomeFicha } from "@/lib/ficha";
+import { enviarPedido } from "@/lib/pedido-cliente";
 import { cn } from "@/lib/utils";
 import { linkWhatsApp } from "@/lib/whim";
 
@@ -129,6 +131,8 @@ export function Personalizador() {
   const [dica, setDica] = useState("");
   const [infos, setInfos] = useState<Record<string, InfoArte>>({}); // análise de cada arte, por URL
   const [ficha, setFicha] = useState<Ficha | null>(null);
+  // Envio da ficha e das artes para o link do pedido (decisão do Gabriel, 02/12).
+  const [envio, setEnvio] = useState<{ estado: "parado" | "enviando" | "falhou"; fracao: number }>({ estado: "parado", fracao: 0 });
   const tituloRef = useRef<HTMLParagraphElement>(null);
   const previaRef = useRef<HTMLDivElement>(null);
   const focar = useRef(false);
@@ -185,20 +189,31 @@ export function Personalizador() {
   }, [pedido, antes]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
-  const resumo = [
-    "Olá, Whim! Montei minha peça no site:",
-    `• Peça: ${peca} · Cor: ${nomeCor}`,
-    `• Tecido: ${tecido}`,
-    `• Técnica: ${tecnica ?? "a definir"}`,
-    posicoes.length
-      ? ["• Estampas:", ...posicoes.map((p, i) => `  ${i + 1}. ${NOME[p.chave]} (${medidaDe(p.chave)}): ${p.arte?.arquivo.name ?? (p.depois ? "envio a arte pelo WhatsApp" : "arte a enviar")}`)].join("\n")
-      : "• Estampas: a definir",
-    abaixoDoMinimo
-      ? `• Quantidade: a definir (mínimo ${MINIMO})${listaTamanhos ? ` · até agora: ${listaTamanhos}` : ""}`
-      : `• Tamanhos: ${listaTamanhos} · Total: ${pecas(total)}`,
-    "Vou mandar a ficha e os arquivos aqui na conversa.",
-    "Podem me passar o orçamento?",
-  ].join("\n");
+  // Mensagem do WhatsApp. Com o link do pedido, a ficha e as artes vão nele; sem (falhou o envio),
+  // o cliente anexa na conversa, como antes.
+  const quantidade = abaixoDoMinimo
+    ? `a definir (mínimo ${MINIMO})${listaTamanhos ? ` · até agora: ${listaTamanhos}` : ""}`
+    : `${listaTamanhos} · Total: ${pecas(total)}`;
+  const montarResumo = (link?: string) =>
+    [
+      "Olá, Whim! Montei minha peça no site:",
+      `• Peça: ${peca} · Cor: ${nomeCor}`,
+      `• Tecido: ${tecido}`,
+      `• Técnica: ${tecnica ?? "a definir"}`,
+      posicoes.length
+        ? [
+            "• Estampas:",
+            ...posicoes.map(
+              (p, i) =>
+                `  ${i + 1}. ${NOME[p.chave]} (${medidaDe(p.chave)}): ${p.arte ? (link ? "arte no link" : p.arte.arquivo.name) : p.depois ? "envio a arte pelo WhatsApp" : "arte a enviar"}`
+            ),
+          ].join("\n")
+        : "• Estampas: a definir",
+      abaixoDoMinimo ? `• Quantidade: ${quantidade}` : `• Tamanhos: ${quantidade}`,
+      link ? `Ficha e artes do pedido: ${link}` : "Vou mandar a ficha e os arquivos aqui na conversa.",
+      "Podem me passar o orçamento?",
+    ].join("\n");
+  const resumo = montarResumo();
 
   // Trocar a peça mantém cor, estampa e tamanhos; posição que a peça nova não tem sai, com aviso.
   function trocarPeca(nova: string) {
@@ -354,6 +369,67 @@ export function Personalizador() {
     a.download = ficha.arquivo.name;
     a.click();
   }
+
+  // "Pedir orçamento no WhatsApp": guarda a ficha e as artes no servidor e abre o WhatsApp com o
+  // link /pedido/<id>. O <a> continua com o wa.me sem link (conversão do medicao.tsx no clique e o
+  // caminho de quem está sem JS); se o envio falhar, abre esse mesmo, como antes de 02/12.
+  const fichaAtual = useRef<Ficha | null>(null);
+  useEffect(() => {
+    fichaAtual.current = fichaPronta ? ficha : null;
+  }, [fichaPronta, ficha]);
+  const chaveEnvio = `${chaveFicha}|${posicoes.map((p) => `${p.chave}:${p.arte?.url ?? ""}:${!!p.depois}`).join(",")}|${quantidade}|${nomeCor}`;
+  const enviado = useRef<{ chave: string; id: string } | null>(null);
+  async function pedirOrcamento(e: MouseEvent<HTMLAnchorElement>) {
+    if (!temArte && semCanvas) return; // nada para guardar: segue o link como antes
+    e.preventDefault();
+    if (envio.estado === "enviando") return;
+    // No PC a aba do WhatsApp abre já (senão o navegador bloqueia depois da espera); no celular a
+    // página mostra o progresso no botão e o WhatsApp abre no fim, nesta aba.
+    const pc = !matchMedia("(pointer: coarse)").matches;
+    const aba = pc ? window.open("", "_blank") : null;
+    if (aba) {
+      aba.document.title = "Whim · preparando o pedido";
+      aba.document.body.style.font = "16px system-ui, sans-serif";
+      aba.document.body.textContent = "Preparando o pedido da Whim…";
+    }
+    let id = enviado.current?.chave === chaveEnvio ? enviado.current.id : null;
+    if (!id) {
+      setEnvio({ estado: "enviando", fracao: 0 });
+      // A ficha nasce ao chegar no Resumo; quem toca muito rápido espera até 3 s por ela.
+      for (let t = 0; !fichaAtual.current && !semCanvas && t < 30; t++) await new Promise((r) => setTimeout(r, 100));
+      try {
+        id = await enviarPedido(
+          {
+            peca,
+            cor: usaOutra ? `${nomeCor} (prévia em ${cor.nome})` : cor.nome,
+            tecido,
+            tecnica: tecnica ?? "a definir",
+            quantidade,
+            posicoes: posicoes.map((p) => ({ nome: NOME[p.chave], medida: medidaDe(p.chave), depois: !!p.depois, arte: p.arte?.arquivo })),
+          },
+          fichaAtual.current?.arquivo ?? null,
+          (fracao) => setEnvio({ estado: "enviando", fracao })
+        );
+        enviado.current = { chave: chaveEnvio, id };
+        setEnvio({ estado: "parado", fracao: 0 });
+      } catch {
+        setEnvio({ estado: "falhou", fracao: 0 });
+      }
+    }
+    const destino = linkWhatsApp(montarResumo(id ? `${location.origin}/pedido/${id}` : undefined));
+    if (aba && !aba.closed) {
+      aba.opener = null;
+      aba.location.href = destino;
+    } else location.href = destino;
+  }
+  const rotuloPedir =
+    envio.estado === "enviando" ? (
+      <>Preparando o pedido… {Math.round(envio.fracao * 100)}%</>
+    ) : (
+      <>
+        Pedir orçamento no WhatsApp <Seta />
+      </>
+    );
 
   // Ficha do pedido: nome do passo, o valor quando feito e o texto de quando ainda vem depois.
   const passos = [
@@ -522,7 +598,9 @@ export function Personalizador() {
       default:
         return (
           <>
-            <p className="rounded-2xl bg-muted p-[18px] text-sm wrap-anywhere whitespace-pre-wrap">{resumo}</p>
+            <p className="rounded-2xl bg-muted p-[18px] text-sm wrap-anywhere whitespace-pre-wrap">
+              {temArte || !semCanvas ? montarResumo("(link criado ao enviar)") : resumo}
+            </p>
             <div className="mt-3.5 rounded-2xl border border-primary/12 p-3">
               <p className="text-[13px] font-medium">Ficha da estampa para a equipe da Whim</p>
               {semCanvas ? (
@@ -559,18 +637,30 @@ export function Personalizador() {
               </div>
             </div>
             <ol className="mt-3.5 grid list-inside list-decimal gap-1 text-sm marker:font-semibold marker:text-accent">
-              <li>Baixe ou compartilhe a ficha.</li>
               <li>
                 <span className="pointer-coarse:hidden">Clique</span>
                 <span className="hidden pointer-coarse:inline">Toque</span> em Pedir orçamento no WhatsApp.
               </li>
-              <li>Na conversa, anexe a ficha{temArte ? " e as artes" : ""}.</li>
+              {temArte || !semCanvas ? (
+                <li>Envie a mensagem: {temArte ? "a ficha e as artes vão" : "a ficha vai"} num link junto dela.</li>
+              ) : (
+                <li>Na conversa, anexe as artes.</li>
+              )}
             </ol>
             <div className="mt-3.5 grid gap-1 rounded-[14px] bg-muted p-3.5 text-[13px]">
               <p>
                 <span className="font-semibold">Prazo de produção:</span> 20 a 30 dias, conforme quantidade e modelo.
               </p>
               <p>Quem responde é a equipe da Whim.</p>
+              {(temArte || !semCanvas) && (
+                <p>
+                  O link do pedido fica guardado por 90 dias, sem nome, telefone nem e-mail (
+                  <Link href="/privacidade" className="underline underline-offset-2">
+                    política de privacidade
+                  </Link>
+                  ).
+                </p>
+              )}
             </div>
             {/* Sem pedir dados: os dados ficam no formulário de Contato, embaixo. O clique conta como
                 conversão (contato_whatsapp + orcamento_personalizador) pelo ouvinte do medicao.tsx. */}
@@ -578,11 +668,14 @@ export function Personalizador() {
               href={linkWhatsApp(resumo)}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={pedirOrcamento}
+              aria-busy={envio.estado === "enviando"}
               // No celular ocupa a largura do cartão e quebra a linha se não couber (telas de 320 px).
               className={cn(buttonVariants({ size: "xl" }), "mt-3.5 h-auto min-h-12 w-full gap-2 px-3.5 py-3 text-center tracking-normal whitespace-normal has-data-[icon=inline-end]:pr-3.5 max-[600px]:hidden min-[601px]:w-auto min-[601px]:gap-2.5 min-[601px]:px-6 min-[601px]:tracking-[0.02em] min-[601px]:has-data-[icon=inline-end]:pr-5")}
             >
-              Pedir orçamento no WhatsApp <Seta />
+              {rotuloPedir}
             </a>
+            {envio.estado === "falhou" && <AvisoSemLink temArte={temArte} />}
           </>
         );
     }
@@ -804,9 +897,11 @@ export function Personalizador() {
                                     href={linkWhatsApp(resumo)}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    onClick={pedirOrcamento}
+                                    aria-busy={envio.estado === "enviando"}
                                     className={cn(buttonVariants({ size: "xl" }), "h-auto min-h-12 flex-1 gap-2 px-3.5 py-3 text-center tracking-normal whitespace-normal has-data-[icon=inline-end]:pr-3.5 min-[601px]:hidden")}
                                   >
-                                    Pedir orçamento no WhatsApp <Seta />
+                                    {rotuloPedir}
                                   </a>
                                 )}
                               </>
@@ -980,5 +1075,14 @@ function Tamanhos({ tamanhos, onTamanhos }: { tamanhos: Tamanho[]; onTamanhos: (
         </form>
       )}
     </div>
+  );
+}
+
+/** Quando o link do pedido não sai (sem rede, arquivo grande demais): o WhatsApp abre sem ele. */
+function AvisoSemLink({ temArte }: { temArte: boolean }) {
+  return (
+    <p role="status" className="mt-2.5 rounded-lg bg-muted p-3 text-[13px]">
+      Não deu para criar o link do pedido. Na conversa do WhatsApp, anexe a ficha{temArte ? " e as artes" : ""}.
+    </p>
   );
 }

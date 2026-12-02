@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import "./globals.css";
@@ -53,8 +54,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Pular para o conteúdo
         </a>
         {children}
-        <BotaoWhatsApp />
-        <TransicaoPinta />
+        {/* Os dois leem a rota (usePathname): nas páginas fixas saem prontos no build; no link do
+            pedido (/pedido/<id>, rota dinâmica) chegam depois, sem travar a página. */}
+        <Suspense fallback={null}>
+          <BotaoWhatsApp />
+          <TransicaoPinta />
+        </Suspense>
         <JsonLd dados={NEGOCIO} />
         <Medicao />
       </body>

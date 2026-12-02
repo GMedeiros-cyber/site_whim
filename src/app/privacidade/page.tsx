@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 // Atualizar a data quando entrar o primeiro ID de medição (a seção Cookies muda sozinha).
-const ATUALIZACAO = "30 de novembro de 2026";
+const ATUALIZACAO = "2 de dezembro de 2026";
 
 const GOOGLE = "https://policies.google.com/privacy?hl=pt-BR";
 
@@ -89,8 +89,10 @@ export default function Privacidade() {
                   pronta. O que você envia por lá segue também as regras do WhatsApp (Meta).
                 </li>
                 <li>
-                  <strong>As artes anexadas no “Monte sua peça” ficam só no seu navegador.</strong>{" "}
-                  Elas servem para mostrar a prévia da peça e não são enviadas a nenhum servidor.
+                  <strong>As artes anexadas no “Monte sua peça” ficam no seu navegador</strong> enquanto
+                  você monta a peça. Quando você toca em “Pedir orçamento no WhatsApp”, a ficha da
+                  estampa e as artes vão para o servidor do site e viram um link do pedido, que segue
+                  na mensagem. Esse link não leva nome, e-mail nem telefone.
                 </li>
                 <li>
                   <strong>Os dados que você nos manda por WhatsApp ou e-mail</strong> são usados
@@ -109,7 +111,9 @@ export default function Privacidade() {
               <h2>Onde ficam guardados</h2>
               <p>
                 O site não tem banco de dados de contatos. O que você nos manda fica na conversa do
-                WhatsApp ou no e-mail da Whim, e só a equipe da Whim tem acesso.
+                WhatsApp ou no e-mail da Whim, e só a equipe da Whim tem acesso. A ficha e as artes do
+                link do pedido ficam no servidor do site, na Hostinger, num endereço que só quem tem
+                o link conhece e que não aparece em buscadores.
               </p>
 
               <h2>Com quem compartilhamos</h2>
@@ -175,9 +179,9 @@ export default function Privacidade() {
 
               <h2>Por quanto tempo guardamos</h2>
               <p>
-                O site não guarda dados de contato. O que você nos manda por WhatsApp ou e-mail fica
-                pelo tempo necessário para o atendimento e para cumprir as obrigações legais e
-                fiscais.
+                O site não guarda dados de contato. A ficha e as artes do link do pedido são apagadas
+                sozinhas depois de 90 dias. O que você nos manda por WhatsApp ou e-mail fica pelo
+                tempo necessário para o atendimento e para cumprir as obrigações legais e fiscais.
               </p>
               <p>
                 <strong>Para apagar</strong> os dados que você nos mandou, escreva para {email} com o

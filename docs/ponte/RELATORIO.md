@@ -478,3 +478,10 @@ Uma entrada por tarefa, sempre acrescentada no fim (nunca reescrever as anterior
 - Variáveis que saem de uso (o Gabriel remove do painel; banco não tocado): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`.
 - Comandos: tsc ok, lint 0 erros, build webpack ok (foi preciso apagar `.next/dev/types`, gerado por um `npm run dev` antigo que ainda apontava para a rota). Testes ok: consentimento (Chromium e WebKit), monte-toques, navegacao-lenta (deploy no meio, com e sem 20% dos JS falhando), tinta-uma-vez (normal e Fast 3G); formulário conferido (sem envio, mensagem certa, origem "formulario"). Commit `b98c6af`.
 - Pendente: tirar as `DB_*` do painel; o acionador de `generate_lead` no GTM não dispara mais; o CLAUDE.md ainda lista "Postgres próprio para os orçamentos" como plano futuro.
+
+### 2026-12-02 16:20 · Claude · Link do pedido no WhatsApp (decisão do Gabriel, 02/12)
+- Pedido chegava à Whim só como texto (wa.me não leva arquivo). Agora "Pedir orçamento no WhatsApp" envia ficha + artes a `POST /api/pedidos` e a mensagem leva `/pedido/<id>` (ficha, dados, download das artes com o nome original; prévia da ficha no WhatsApp via og:image).
+- Só ficha e artes (sem nome, telefone, e-mail), 90 dias, pasta `PEDIDOS_DIR` (padrão `~/whim-pedidos`, fora do site). Limpeza a cada pedido (1×/h). Limites: 25 MB por arte, 80 MB por pedido, 10 pedidos/10 min por IP, só do próprio site, 5 GB no total.
+- Falha no envio: abre o WhatsApp sem link (texto de antes) e avisa para anexar. /pedido fora dos buscadores, da medição e sem o botão flutuante. /privacidade atualizada (02/12). Layout: BotaoWhatsApp e TransicaoPinta dentro de `<Suspense>` (rota dinâmica).
+- Comandos: tsc, lint ok, build webpack ok; Playwright (Chromium, PC e iPhone emulado): 12/12 (link na mensagem, falha, página, download, 404, 390 px).
+- Pendente: conferir no ar que a pasta sobrevive a um deploy e um envio real de arte grande pelo 4G.
