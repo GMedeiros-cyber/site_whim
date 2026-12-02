@@ -485,3 +485,7 @@ Uma entrada por tarefa, sempre acrescentada no fim (nunca reescrever as anterior
 - Falha no envio: abre o WhatsApp sem link (texto de antes) e avisa para anexar. /pedido fora dos buscadores, da medição e sem o botão flutuante. /privacidade atualizada (02/12). Layout: BotaoWhatsApp e TransicaoPinta dentro de `<Suspense>` (rota dinâmica).
 - Comandos: tsc, lint ok, build webpack ok; Playwright (Chromium, PC e iPhone emulado): 12/12 (link na mensagem, falha, página, download, 404, 390 px).
 - Pendente: conferir no ar que a pasta sobrevive a um deploy e um envio real de arte grande pelo 4G.
+
+### 2026-12-02 16:10 · Claude · Link do pedido: ajuste para a CDN da Hostinger
+- No ar (commit `899b78b`), pedido de teste gravado e página aberta; a CDN (hcdn) remove `Content-Disposition` e o CSP das respostas. Downloads agora pelo atributo `download` (nome original) e SVG/PDF/HEIC saem como `application/octet-stream` (nunca abrem como página do site). Página com `no-store`/DYNAMIC na CDN, ok.
+- Comandos: lint, tsc, build webpack ok. Pendente: o pedido de teste `8zG9CUaRNb6j2d` some sozinho em 90 dias; conferir após o próximo deploy que ele continua abrindo (pasta fora do site).

@@ -108,6 +108,7 @@ async function Conteudo({ id }: { id: string }) {
               </a>
               <a
                 href={url(id, p.ficha, true)}
+                download={`ficha-whim-${p.peca.toLowerCase()}.png`}
                 className={cn(buttonVariants({ variant: "outline", size: "xl" }), "mt-3 w-full sm:w-auto")}
               >
                 <DownloadIcon data-icon="inline-start" /> Baixar ficha
@@ -206,6 +207,7 @@ function Posicao({ id, posicao: x }: { id: string; posicao: Pedido["posicoes"][n
       {x.arte && (
         <a
           href={url(id, x.arte, true)}
+          download={x.arte.nome}
           aria-label={`Baixar a arte de ${x.nome}`}
           className={cn(buttonVariants({ variant: "outline", size: "xl" }), "w-12 shrink-0 px-0")}
         >

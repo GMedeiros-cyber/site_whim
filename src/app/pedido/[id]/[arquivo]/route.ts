@@ -14,7 +14,9 @@ export async function GET(req: Request, ctx: RouteContext<"/pedido/[id]/[arquivo
   const nome = encodeURIComponent(a.nome);
   return new Response(new Uint8Array(dados), {
     headers: {
-      "Content-Type": a.tipo,
+      // A CDN da Hostinger tira o Content-Disposition e o CSP: o que não é imagem comum (SVG, PDF,
+      // HEIC) sai como binário, para nunca abrir como página deste site. O nome vem do `download`.
+      "Content-Type": MOSTRA_NA_PAGINA.has(a.tipo) ? a.tipo : "application/octet-stream",
       "Content-Length": String(dados.byteLength),
       "Content-Disposition": `${baixar ? "attachment" : "inline"}; filename="${a.salvo}"; filename*=UTF-8''${nome}`,
       "Cache-Control": "private, max-age=3600",
